@@ -2,11 +2,12 @@ import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
 import { bookingsBetween, blocksBetween } from "@/lib/data";
 import { isHolding } from "@/lib/availability";
-import { addDays, monthName, todayInEgypt, fmtDay } from "@/lib/dates";
+import { addDays, monthName, todayInEgypt, fmtDay, eachNight, nightsBetween } from "@/lib/dates";
+import { Icon, PageHead, Card, Empty, Flash } from "@/components/AdminUI";
 import { addBlock, deleteBlock } from "../actions";
 
 export const dynamic = "force-dynamic";
-const COLOR: Record<string, string> = { CONFIRMED: "#3C161A", CHECKED_IN: "#2F7D64", COMPLETED: "#B59A94", RECEIPT_SENT: "#8B6D38", AWAITING_DEPOSIT: "#8B6D38", REQUEST: "#C9A06A" };
+const COLOR: Record<string, string> = { CONFIRMED: "#3C161A", CHECKED_IN: "#2F7D64", COMPLETED: "#B59A94", RECEIPT_SENT: "#6B4FA0", AWAITING_DEPOSIT: "#8B6D38", REQUEST: "#B8925A" };
 
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ m?: string; e?: string }> }) {
   await requireStaff();
@@ -24,43 +25,64 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const [stays, blocks] = await Promise.all([bookingsBetween(cells[0], addDays(cells[41], 1)), blocksBetween(cells[0], addDays(cells[41], 1))]);
   const now = Date.now();
   const live = stays.filter((b) => isHolding(b, now));
+  const inMonth = (d: string) => d >= start && d < end;
+  const booked = new Set<string>(); for (const b of live) for (const d of eachNight(b.checkIn, b.checkOut)) if (inMonth(d)) booked.add(d);
+  const blockedN = new Set<string>(); for (const k of blocks) for (const d of eachNight(k.from, k.to)) if (inMonth(d) && !booked.has(d)) blockedN.add(d);
+  const days = nightsBetween(start, end);
+  const arrivals = live.filter((b) => inMonth(b.checkIn)).length;
   return (
     <div>
-      <div className="adm-h"><h1>{monthName(mo - 1)} {y}</h1><span className="spacer" />
-        <Link className="btn btn-light btn-sm" href={`/admin/calendar?m=${prev}`}>‹</Link><Link className="btn btn-light btn-sm" href="/admin/calendar">Today</Link><Link className="btn btn-light btn-sm" href={`/admin/calendar?m=${next}`}>›</Link></div>
-      <div className="row small" style={{ marginBottom: 12 }}>{[["#3C161A", "Confirmed"], ["#8B6D38", "Receipt to check"], ["#8B6D38", "Held — waiting"], ["#2F7D64", "Checked in"], ["#C9BFB1", "Blocked"]].map(([c, t]) => <span key={t} className="row" style={{ gap: 6 }}><i style={{ width: 12, height: 12, borderRadius: 3, background: c, display: "inline-block" }} />{t}</span>)}</div>
-      <div className="mcal">
-        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="h">{d}</div>)}
-        {cells.map((d) => {
+      <Flash m={sp.e ? 'Check the dates — "to" must be after "from".' : undefined} bad />
+      <PageHead kicker={<><Icon name="calendar" size={14} />Calendar</>} title={<>{monthName(mo - 1)} <span className="muted">{y}</span></>} sub={`${booked.size} of ${days} nights booked (${Math.round((booked.size / days) * 100)}%) · ${arrivals} arrival${arrivals === 1 ? "" : "s"} · ${blockedN.size} blocked`}>
+        <div className="ad-seg">
+          <Link href={`/admin/calendar?m=${prev}`} aria-label="Previous month"><Icon name="left" size={16} /></Link>
+          <Link href="/admin/calendar" className={m === today.slice(0, 7) ? "on" : ""}>Today</Link>
+          <Link href={`/admin/calendar?m=${next}`} aria-label="Next month"><Icon name="right" size={16} /></Link>
+        </div>
+      </PageHead>
+      <div className="ad-legend" style={{ marginBottom: 12 }}>{[["#3C161A", "Confirmed"], ["#2F7D64", "Checked in"], ["#6B4FA0", "Receipt to check"], ["#8B6D38", "Held — waiting for deposit"], ["#C9BFB1", "Blocked"]].map(([c, t]) => <span key={t}><i style={{ background: c }} />{t}</span>)}</div>
+      <div className="ad-cal">
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="ad-cal-h">{d}</div>)}
+        {cells.map((d, idx) => {
           const night = live.filter((b) => b.checkIn <= d && d < b.checkOut);
-          const outs = live.filter((b) => b.checkOut === d);
+          const outs = live.filter((b) => b.checkOut === d && !night.some((x) => x.id === b.id));
           const blk = blocks.filter((k) => k.from <= d && d < k.to);
+          const monday = idx % 7 === 0;
           return (
-            <div key={d} className={`${d.slice(0, 7) !== m ? "off" : ""} ${d === today ? "today" : ""}`}>
-              <b style={{ color: d < today ? "var(--faint)" : undefined }}>{Number(d.slice(8))}</b>
-              {night.map((b) => <Link key={b.id} className="ev" href={`/admin/bookings/${b.id}`} style={{ background: COLOR[b.status] ?? "#777" }} title={`${b.name} · ${b.ref}`}>{b.checkIn === d ? "▶ " : ""}{b.name}</Link>)}
-              {outs.map((b) => <div key={`o${b.id}`} className="small muted" style={{ fontSize: 11 }}>↩ {b.name.split(" ")[0]} leaves</div>)}
-              {blk.map((k) => <span key={k.id} className="ev" style={{ background: "#C9BFB1" }}>{k.reason || "Blocked"}</span>)}
+            <div key={d} className={`ad-cal-d ${!inMonth(d) ? "off" : ""} ${d === today ? "today" : ""} ${d < today ? "past" : ""}`}>
+              <b>{Number(d.slice(8))}</b>
+              {night.map((b) => {
+                const s = b.checkIn === d, e = addDays(d, 1) === b.checkOut;
+                return <Link key={b.id} className={`ad-ev ${s ? "s" : ""} ${e ? "e" : ""} ${!s && !monday ? "mid" : ""}`} href={`/admin/bookings/${b.id}`} style={{ background: COLOR[b.status] ?? "#777" }} title={`${b.name} · ${b.ref} · ${fmtDay(b.checkIn)} → ${fmtDay(b.checkOut)}`}>{b.name}</Link>;
+              })}
+              {blk.map((k) => <span key={k.id} className={`ad-ev ${k.from === d ? "s" : ""} ${addDays(d, 1) === k.to ? "e" : ""}`} style={{ background: "#C9BFB1", color: "#4A3B3A" }}>{k.reason || "Blocked"}</span>)}
+              {outs.map((b) => <span key={`o${b.id}`} className="ad-out">↩ {b.name.split(" ")[0]} leaves</span>)}
             </div>
           );
         })}
       </div>
 
-      <div className="adm-2 mt24">
-        <div className="card pad">
-          <b>Block dates</b><div className="small muted">For maintenance, family use, or bookings you take elsewhere without details. The website won't sell these nights.</div>
-          {sp.e ? <div className="msg bad mt8">Check the dates — "to" must be after "from".</div> : null}
-          <form action={addBlock} className="f-inline mt16"><input type="hidden" name="m" value={m} />
-            <label className="field"><span>From (first night)</span><input type="date" name="from" required /></label>
-            <label className="field"><span>To (day it's free again)</span><input type="date" name="to" required /></label>
-            <label className="field" style={{ flex: 1 }}><span>Reason</span><input name="reason" placeholder="e.g. Maintenance" /></label>
-            <button className="btn btn-navy btn-sm" type="submit">Block</button>
+      <div className="ad-2 mt24">
+        <Card title="Block dates" icon="x">
+          <p className="small muted" style={{ marginTop: -6, marginBottom: 14 }}>For maintenance, family use, or bookings you take elsewhere. The website won't sell these nights.</p>
+          <form action={addBlock} className="ad-fields">
+            <input type="hidden" name="m" value={m} />
+            <label className="field"><span>First night blocked</span><input type="date" name="from" required /></label>
+            <label className="field"><span>Free again from</span><input type="date" name="to" required /></label>
+            <label className="field wide"><span>Reason</span><input name="reason" placeholder="e.g. Maintenance" /></label>
+            <div className="wide"><button className="btn btn-navy btn-sm" type="submit"><Icon name="x" size={14} />Block these dates</button></div>
           </form>
-        </div>
-        <div className="card pad">
-          <b>Blocked this view</b>
-          {blocks.length ? blocks.map((k) => <form key={k.id} action={deleteBlock} className="row mt8" style={{ padding: "8px 0", borderTop: "1px solid #EEE9E0" }}><input type="hidden" name="bid" value={k.id} /><input type="hidden" name="m" value={m} /><span className="small" style={{ flex: 1 }}>{fmtDay(k.from)} → {fmtDay(k.to)} · {k.reason || "Blocked"}</span><button className="link small" type="submit">Remove</button></form>) : <p className="small muted mt8">No blocked dates.</p>}
-        </div>
+        </Card>
+        <Card title="Blocked dates" icon="calendar">
+          {blocks.length ? blocks.map((k) => (
+            <form key={k.id} action={deleteBlock} className="ad-line">
+              <input type="hidden" name="bid" value={k.id} /><input type="hidden" name="m" value={m} />
+              <span className="ad-line-i"><Icon name="x" size={16} /></span>
+              <div className="ad-line-t"><b>{fmtDay(k.from)} → {fmtDay(k.to)}</b><small>{k.reason || "Blocked"}</small></div>
+              <button className="btn btn-light btn-sm" type="submit">Unblock</button>
+            </form>
+          )) : <Empty icon="check" title="Nothing blocked in this view" />}
+        </Card>
       </div>
     </div>
   );

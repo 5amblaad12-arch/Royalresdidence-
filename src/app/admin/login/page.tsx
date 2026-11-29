@@ -25,15 +25,24 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   if (await getSession()) redirect("/admin");
   const { e } = await searchParams;
   return (
-    <main style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(160deg, #3C161A, #5E2A2F)", padding: 20 }}>
-      <form action={login} className="card pad" style={{ width: "min(400px, 100%)", padding: 32 }}>
-        <div style={{ textAlign: "center" }}><img src="/brand/logo.png" alt="The Royal Nile Residence" width={200} height={150} style={{ width: 200, height: "auto", margin: "0 auto" }} /><div className="small muted mt8">Admin</div></div>
-        <h1 className="mt24" style={{ fontSize: 28 }}>Sign in</h1>
-        {e ? <div className="err mt16">{e === "many" ? "Too many attempts. Please wait 15 minutes." : "Wrong email or password."}</div> : null}
-        <label className="field mt16"><span>Email</span><input name="email" type="email" autoComplete="username" required /></label>
-        <label className="field mt16"><span>Password</span><input name="password" type="password" autoComplete="current-password" required /></label>
-        <button className="btn btn-navy btn-block mt24" type="submit">Sign in</button>
-      </form>
+    <main className="ad-login">
+      <div className="ad-login-art">
+        <img className="bg" src="/photos/feluccas.webp" alt="" />
+        <img src="/brand/logo-light.png" alt="The Royal Nile Residence, Aswan" width={170} height={128} style={{ width: 170, height: "auto" }} />
+        <div><h2>Run the residence<br />from <i>anywhere</i>.</h2><p>Bookings, payments, experiences and partners — in one place, on your phone or laptop.</p></div>
+      </div>
+      <div className="ad-login-f">
+        <form action={login}>
+          <img src="/brand/mark.png" alt="" width={54} height={44} style={{ width: 54, height: "auto" }} />
+          <h1>Welcome back</h1>
+          <p className="muted mt8">Sign in to the Royal Nile admin.</p>
+          {e ? <div className="ad-flash bad mt16">{e === "many" ? "Too many attempts. Please wait 15 minutes." : "Wrong email or password."}</div> : null}
+          <label className="field mt24"><span>Email</span><input name="email" type="email" autoComplete="username" required /></label>
+          <label className="field mt16"><span>Password</span><input name="password" type="password" autoComplete="current-password" required /></label>
+          <button className="btn btn-navy btn-block mt24" type="submit" style={{ borderRadius: 14 }}>Sign in</button>
+          <p className="small muted mt24" style={{ textAlign: "center" }}>theroyalnile.com · Private area</p>
+        </form>
+      </div>
     </main>
   );
 }

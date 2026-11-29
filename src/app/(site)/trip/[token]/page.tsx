@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { siteUrl } from "@/lib/site";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getBookingByToken, getItems, paidUsd, listExperiences } from "@/lib/data";
@@ -36,7 +37,7 @@ export default async function Trip({ params, searchParams }: { params: Promise<{
   const live = items.filter((i) => i.status !== "CANCELLED");
   const confirmed = ["CONFIRMED", "CHECKED_IN", "COMPLETED"].includes(b.status);
   const cancelled = b.status === "CANCELLED";
-  const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");
+  const site = siteUrl();
   const summaryMsg = [`Hi! This is ${b.name}. My booking ${b.ref} at The Royal Nile Residence:`, `${fmtRange(b.checkIn, b.checkOut)} · ${b.guests} guests`, ...live.map((i) => `• ${fmtDay(i.date)} — ${i.title}`), `Total ${fmtMoney(b.totalUsd)}`].join("\n");
   const directions = `https://www.google.com/maps/dir/?api=1&destination=${st.mapLat},${st.mapLng}`;
 

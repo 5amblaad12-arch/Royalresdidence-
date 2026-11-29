@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { siteUrl } from "@/lib/site";
 import { getSettings } from "@/lib/settings";
 import { listExperiences, loadTaken } from "@/lib/data";
 import { getCurrency, pricer } from "@/lib/view";
@@ -27,7 +28,7 @@ export default async function Home() {
   const p = pricer(cur, st.rates);
   const today = todayInEgypt();
   const windows = freeWindows(taken, today, Math.max(3, st.minNights), 3);
-  const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");
+  const site = siteUrl();
   const ld = {
     "@context": "https://schema.org", "@type": "VacationRental", name: "The Royal Nile Residence", description: "Private 3-bedroom Nile-view apartment in Aswan for up to 6 guests.",
     image: site ? [`${site}/photos/panorama.webp`, `${site}/photos/twin_wide.webp`] : undefined, address: { "@type": "PostalAddress", addressLocality: "Aswan", addressCountry: "EG", streetAddress: st.address },

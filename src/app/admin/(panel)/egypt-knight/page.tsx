@@ -4,7 +4,7 @@ import { listPartnerBookings, listSentRequests, STATUS_LABEL } from "@/lib/data"
 import { ekReady, ekRequests, ekUrl } from "@/lib/egyptknight";
 import { fmtRange } from "@/lib/dates";
 import { usd } from "@/lib/money";
-import { STATUS_PILL } from "@/components/ui";
+import { Icon, PageHead, Card, Status, Pill, Empty, Avatar } from "@/components/AdminUI";
 
 export const dynamic = "force-dynamic";
 
@@ -16,34 +16,41 @@ export default async function EgyptKnightPage() {
   const byRef = new Map((live?.ok ? live.data.requests : []).map((r) => [r.ref, r]));
   return (
     <div>
-      <div className="adm-h"><div><h1>Egypt Knight Tours</h1><p className="muted small">Two separate businesses, linked. Egypt Knight can book the residence from its admin; you can book Egypt Knight tours for your guests from any booking.</p></div><span className="spacer" />
-        {ready ? <a className="btn btn-light btn-sm" href={`${ekUrl().replace(/\/$/, "")}/admin/corporate`} target="_blank" rel="noopener">Open Egypt Knight admin ↗</a> : null}</div>
-      {!ready ? <div className="msg bad">Not connected yet. In the hosting settings add <b>LINK_SECRET</b> (the same long random text on both sites) and <b>EGYPT_KNIGHT_URL</b> (e.g. https://egyptknight.com).</div> : null}
-
-      <div className="card mt16">
-        <div className="pad" style={{ paddingBottom: 6 }}><b>Booked by Egypt Knight</b><div className="small muted">Their guests staying at the residence. Price per night is set in Settings &amp; prices.</div></div>
-        <div className="tbl-wrap"><table className="tbl">
-          <thead><tr><th>Guest</th><th>Dates</th><th>Guests</th><th>Their order</th><th>Status</th><th style={{ textAlign: "right" }}>Total</th><th style={{ textAlign: "right" }}>Paid</th></tr></thead>
-          <tbody>{incoming.map((b) => (
-            <tr key={b.id}><td><Link href={`/admin/bookings/${b.id}`}><b>{b.name}</b><div className="small muted">{b.ref}</div></Link></td><td className="small">{fmtRange(b.checkIn, b.checkOut)}</td><td className="small">{b.guests}</td><td className="small">{b.partnerRef || "—"}</td>
-              <td><span className={`pill ${STATUS_PILL[b.status]}`}>{STATUS_LABEL[b.status]}</span></td><td className="small" style={{ textAlign: "right" }}>{usd(b.totalUsd)}</td><td className="small" style={{ textAlign: "right" }}>{usd(b.paid)}</td></tr>))}
-            {!incoming.length ? <tr><td colSpan={7} className="muted small" style={{ padding: 22, textAlign: "center" }}>No bookings from Egypt Knight yet.</td></tr> : null}</tbody>
-        </table></div>
+      <PageHead kicker={<><Icon name="link" size={14} />Partner link</>} title="Egypt Knight Tours" sub="Two separate businesses, linked. Egypt Knight can book the residence from its admin; you can book Egypt Knight tours for your guests from any booking.">
+        {ready ? <a className="btn btn-light" href={`${ekUrl().replace(/\/$/, "")}/admin/corporate`} target="_blank" rel="noopener"><Icon name="ext" size={16} />Open Egypt Knight admin</a> : null}
+      </PageHead>
+      <div className={`ad-status ${ready ? "ok" : "bad"}`} style={{ marginBottom: 20 }}>
+        <span className="ad-ico" style={ready ? { background: "var(--green-bg)", color: "var(--green)" } : { background: "var(--red-bg)", color: "var(--red)" }}><Icon name={ready ? "check" : "alert"} size={17} /></span>
+        <div>{ready ? <><b>Connected</b><small>Bookings and tour requests move between the two sites automatically. Each side only sees its own records.</small></> : <><b>Not connected yet</b><small>In Vercel add <b>LINK_SECRET</b> (the same long random text on both sites) and <b>EGYPT_KNIGHT_URL</b>, then redeploy.</small></>}</div>
       </div>
-
-      <div className="card mt16">
-        <div className="pad" style={{ paddingBottom: 6 }}><b>Sent to Egypt Knight</b><div className="small muted">Tours and services you booked with them for your guests, with their live status.</div></div>
-        <div className="tbl-wrap"><table className="tbl">
-          <thead><tr><th>Request</th><th>For</th><th>What</th><th>Status at Egypt Knight</th><th style={{ textAlign: "right" }}>Their price</th></tr></thead>
-          <tbody>{sent.map((x) => { const r = byRef.get(x.ref); return (
-            <tr key={x.id}><td className="small"><b>{x.ref}</b><div className="muted">{new Date(x.createdAt).toLocaleDateString("en-GB", { timeZone: "Africa/Cairo", day: "numeric", month: "short" })}</div></td>
-              <td className="small"><Link href={`/admin/bookings/${x.bookingId}`}><b>{x.guest}</b> <span className="muted">{x.bookingRef}</span></Link></td>
-              <td className="small">{x.summary}</td>
-              <td>{r ? <span className={`pill ${r.status === "CONFIRMED" ? "pill-green" : r.status === "CANCELLED" ? "pill-red" : r.status === "COMPLETED" ? "pill-grey" : "pill-amber"}`}>{r.statusLabel}</span> : <span className="pill pill-grey">{live && !live.ok ? "Unavailable" : "—"}</span>}</td>
-              <td className="small" style={{ textAlign: "right" }}>{r && r.priceTotal > 0 ? `${r.currency} ${r.priceTotal.toLocaleString("en-US")}` : "—"}</td></tr>); })}
-            {!sent.length ? <tr><td colSpan={5} className="muted small" style={{ padding: 22, textAlign: "center" }}>Nothing sent yet. Open a booking and use "Book with Egypt Knight".</td></tr> : null}</tbody>
-        </table></div>
-        {live && !live.ok ? <p className="small pad" style={{ color: "var(--amber)" }}>{live.error}</p> : null}
+      <div className="ad-col">
+        <Card title="Booked by Egypt Knight" icon="bed" pad={false} aside={<span>Their guests staying with you · price per night is in Settings</span>}>
+          <div className="ad-rows">
+            {incoming.map((b) => (
+              <Link key={b.id} href={`/admin/bookings/${b.id}`} className="ad-row">
+                <Avatar name={b.name} />
+                <div className="ad-row-t"><b>{b.name}</b><small>{b.ref}{b.partnerRef ? ` · their order ${b.partnerRef}` : ""}</small></div>
+                <div className="ad-row-m"><span>{fmtRange(b.checkIn, b.checkOut)}</span><small>{b.guests} guests</small></div>
+                <div className="ad-row-s"><Status s={b.status} /></div>
+                <div className="ad-money">{usd(b.totalUsd)}<small>{usd(b.paid)} paid</small></div>
+              </Link>))}
+            {!incoming.length ? <Empty icon="bed" title="No bookings from Egypt Knight yet" /> : null}
+          </div>
+        </Card>
+        <Card title="Sent to Egypt Knight" icon="send" pad={false} aside={<span>Tours you booked with them, with their live status</span>}>
+          <div className="ad-rows">
+            {sent.map((x) => { const r = byRef.get(x.ref); return (
+              <Link key={x.id} href={`/admin/bookings/${x.bookingId}`} className="ad-row">
+                <span className="ad-line-i"><Icon name="link" size={16} /></span>
+                <div className="ad-row-t"><b>{x.summary}</b><small>{x.ref} · {new Date(x.createdAt).toLocaleDateString("en-GB", { timeZone: "Africa/Cairo", day: "numeric", month: "short" })}</small></div>
+                <div className="ad-row-m"><span>{x.guest}</span><small>{x.bookingRef}</small></div>
+                <div className="ad-row-s">{r ? <Pill tone={r.status === "CONFIRMED" ? "green" : r.status === "CANCELLED" ? "red" : r.status === "COMPLETED" ? "grey" : "amber"}>{r.statusLabel}</Pill> : <Pill>{live && !live.ok ? "Unavailable" : "—"}</Pill>}</div>
+                <div className="ad-money">{r && r.priceTotal > 0 ? `${r.currency} ${r.priceTotal.toLocaleString("en-US")}` : "—"}<small>their price</small></div>
+              </Link>); })}
+            {!sent.length ? <Empty icon="send" title="Nothing sent yet">Open a booking and use “Book a tour or service with Egypt Knight”.</Empty> : null}
+          </div>
+          {live && !live.ok ? <p className="small" style={{ color: "var(--amber)", padding: "0 22px 16px" }}>{live.error}</p> : null}
+        </Card>
       </div>
     </div>
   );

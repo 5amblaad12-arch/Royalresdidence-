@@ -3,8 +3,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
 import { one } from "@/lib/db";
-import { Mark } from "@/components/ui";
-import AdminNav from "@/components/AdminNav";
+import { todayInEgypt, fmtDay } from "@/lib/dates";
+import AdminNav, { AdminTabs } from "@/components/AdminNav";
+import { Icon, Avatar } from "@/components/AdminUI";
 import { logout } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -13,17 +14,40 @@ export const metadata: Metadata = { title: "Admin", robots: { index: false, foll
 export default async function PanelLayout({ children }: { children: ReactNode }) {
   const s = await requireStaff();
   const n = await one<{ c: number }>("SELECT COUNT(*) AS c FROM bookings WHERE seen = 0 OR status = 'RECEIPT_SENT'");
+  const attention = Number(n?.c ?? 0);
+  const who = s.name || s.email.split("@")[0];
   return (
-    <div className="adm">
-      <aside className="adm-side">
-        <Link href="/admin" className="row adm-logo" style={{ textDecoration: "none", padding: "0 8px 22px", flexWrap: "nowrap" }}><Mark color="light" size={30} /><span><span className="serif" style={{ fontSize: 17, display: "block" }}>The Royal Nile</span><span style={{ fontSize: 10, letterSpacing: ".2em", color: "#D4B57C", fontWeight: 700 }}>ADMIN</span></span></Link>
-        <AdminNav attention={Number(n?.c ?? 0)} owner={s.role === "OWNER"} />
-        <div className="adm-foot" style={{ marginTop: "auto", padding: "0 8px", fontSize: 12.5, color: "#CDB3B0" }}>
-          <div>{s.email}</div>
-          <div className="row mt8"><Link href="/" target="_blank" style={{ color: "#D4B57C" }}>View website ↗</Link><form action={logout}><button className="link" style={{ color: "#CDB3B0", fontSize: 12.5 }} type="submit">Sign out</button></form></div>
+    <div className="ad">
+      <input type="checkbox" id="ad-menu" className="ad-menu-t" aria-hidden="true" />
+      <aside className="ad-side">
+        <div className="ad-brand">
+          <Link href="/admin" className="ad-logo"><img src="/brand/mark-light.png" alt="" width={44} height={36} /><span><b>The Royal Nile</b><small>Residence · Admin</small></span></Link>
+          <label htmlFor="ad-menu" className="ad-x" aria-label="Close menu"><Icon name="x" size={20} /></label>
+        </div>
+        <Link href="/admin/bookings/new" className="ad-new"><Icon name="plus" size={18} stroke={2.2} />New booking</Link>
+        <AdminNav attention={attention} owner={s.role === "OWNER"} />
+        <div className="ad-me">
+          <Avatar name={who} size={38} />
+          <div><b>{who}</b><small>{s.role === "OWNER" ? "Owner" : "Team"} · {s.email}</small></div>
+          <form action={logout}><button type="submit" className="ad-icon-btn" title="Sign out" aria-label="Sign out"><Icon name="out" size={18} /></button></form>
         </div>
       </aside>
-      <main className="adm-main">{children}</main>
+      <label htmlFor="ad-menu" className="ad-scrim" aria-hidden="true" />
+      <div className="ad-body">
+        <header className="ad-top">
+          <Link href="/admin" className="ad-top-logo"><img src="/brand/mark.png" alt="The Royal Nile" width={38} height={31} /></Link>
+          <form action="/admin/bookings" className="ad-search" role="search">
+            <Icon name="search" size={17} />
+            <input name="q" placeholder="Search guest, booking ref or phone…" aria-label="Search bookings" />
+            <input type="hidden" name="f" value="all" />
+          </form>
+          <span className="ad-date"><Icon name="calendar" size={15} />{fmtDay(todayInEgypt())} · Aswan</span>
+          <a className="ad-top-btn" href="/" target="_blank" rel="noopener"><Icon name="globe" size={17} /><span>Website</span></a>
+          <Link className="ad-top-btn ad-bell" href="/admin/bookings?f=action" aria-label={`${attention} need attention`}><Icon name="alert" size={17} />{attention ? <em>{attention}</em> : null}</Link>
+        </header>
+        <main className="ad-main">{children}</main>
+      </div>
+      <AdminTabs attention={attention} />
     </div>
   );
 }

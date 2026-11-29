@@ -1,5 +1,6 @@
 // Safe setup check: says which settings are present (never their values) and whether the database answers.
 import { ready, all } from "@/lib/db";
+import { siteUrl } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +9,7 @@ export async function GET() {
   const out: Record<string, unknown> = {
     databaseUrlSet: !!url, databaseUrlStartsWith: url ? url.split(":")[0] + ":" : null, databaseTokenSet: !!(process.env.DATABASE_AUTH_TOKEN ?? "").trim(),
     authSecretOk: (process.env.AUTH_SECRET ?? "").trim().length >= 16, adminEmailSet: !!(process.env.ADMIN_EMAIL ?? "").trim(), adminPasswordOk: (process.env.ADMIN_PASSWORD ?? "").length >= 10,
-    siteUrl: (process.env.NEXT_PUBLIC_SITE_URL ?? "") || null, linkSecretOk: (process.env.LINK_SECRET ?? "").trim().length >= 32, egyptKnightUrlSet: !!(process.env.EGYPT_KNIGHT_URL ?? "").trim(),
+    siteUrl: siteUrl(), linkSecretOk: (process.env.LINK_SECRET ?? "").trim().length >= 32, egyptKnightUrlSet: !!(process.env.EGYPT_KNIGHT_URL ?? "").trim(),
   };
   try {
     await ready();

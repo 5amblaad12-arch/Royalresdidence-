@@ -44,7 +44,7 @@ To switch it on, add on **both** Vercel projects the same `LINK_SECRET` (48+ ran
 | `AUTH_SECRET` | any long random text (32+ characters) |
 | `ADMIN_EMAIL` | the owner's login email |
 | `ADMIN_PASSWORD` | the owner's password (10+ characters) |
-| `NEXT_PUBLIC_SITE_URL` | `https://your-domain.com` (no slash at the end) |
+| `NEXT_PUBLIC_SITE_URL` | `https://theroyalnile.com` (no slash at the end) |
 | `RESEND_API_KEY`, `EMAIL_FROM` | *optional* — email alerts for new bookings and receipts |
 
 3. Deploy. The database tables and the starting experiences are created automatically on the first visit.
