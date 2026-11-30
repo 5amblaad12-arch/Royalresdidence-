@@ -105,11 +105,47 @@ function blockText(b: Block): string {
   }
 }
 
+// ---------------------------------------------------------------- dark mode
+// Each colour in the email gets a class, and a dark palette replaces it when the reader's phone or mail app is in dark mode
+// (Apple Mail, iOS Mail, Outlook). Apps that ignore this (Gmail) invert the light design themselves.
+const DARK: [RegExp, string, string][] = [
+  [/background:#F3EBDE/i, "em-page", "background:#140709"],
+  [/background:#fff(fff)?(;|$)/i, "em-card", "background:#221013"],
+  [/background:#FAF6EF/i, "em-paper", "background:#2C171B"],
+  [/background:#F6EEDF/i, "em-chip", "background:#3A2418"],
+  [/background:#FFF8EA/i, "em-note", "background:#33240F"],
+  [/background:#E7F3EC/i, "em-ngreen", "background:#10291B"],
+  [/background:#FBF0DF/i, "em-namber", "background:#33230E"],
+  [/background:#3C161A/i, "em-btn", "background:#D4B57C;color:#2A0F13"],
+  [/color:#24161A/i, "em-ink", "color:#F5ECE6"],
+  [/color:#7A6A62/i, "em-muted", "color:#CDBBB4"],
+  [/color:#A59A8C/i, "em-faint", "color:#A8948E"],
+  [/(^|;)\s*color:#8B6D38/i, "em-gold", "color:#E2C690"],
+  [/color:#6B4F22/i, "em-noteink", "color:#F1D9A6"],
+  [/(^|;)\s*color:#17784A/i, "em-green", "color:#7DDBA8"],
+  [/(^|;)\s*color:#A0661D/i, "em-amber", "color:#F2C27A"],
+  [/(^|;)\s*color:#3C161A/i, "em-maroon", "color:#EBDCC0"],
+  [/border[^;]*#E9DFD0/i, "em-line", "border-color:#3D262A"],
+  [/border[^;]*#8B6D38/i, "em-bline", "border-color:#D4B57C"],
+];
+const DARK_CSS = (() => {
+  const rules = DARK.map(([, c, css]) => `.${c}{${css.split(";").map((d) => `${d}!important`).join(";")}}`).join("");
+  const og = DARK.map(([, c, css]) => `[data-ogsc] .${c}{${css.split(";").filter((d) => d.startsWith("color") || d.startsWith("border")).map((d) => `${d}!important`).join(";")}}[data-ogsb] .${c}{${css.split(";").filter((d) => d.startsWith("background")).map((d) => `${d}!important`).join(";")}}`).join("");
+  return `:root{color-scheme:light dark;supported-color-schemes:light dark}@media (prefers-color-scheme: dark){${rules}.em-btn a{color:#2A0F13!important}}${og.replace(/\[data-og(sc|sb)\] \.[\w-]+\{\}/g, "")}`;
+})();
+function darkClasses(html: string): string {
+  return html.replace(/<([a-z0-9]+)([^>]*?)\sstyle="([^"]*)"/gi, (all, tag: string, attrs: string, style: string) => {
+    const cls = DARK.filter(([re]) => re.test(style)).map(([, c]) => c);
+    if (!cls.length || /\sclass="/.test(attrs)) return all;
+    return `<${tag}${attrs} class="${cls.join(" ")}" style="${style}"`;
+  });
+}
+
 export function renderEmail(e: Built, st: Settings): { html: string; text: string } {
   const site = siteUrl();
   const wa = st.whatsapp ? `+${st.whatsapp.replace(/\D/g, "")}` : "";
   const title = e.name ? `${esc(e.title)}<span style="color:${C.gold};font-style:italic">${esc(e.name)}</span>${esc(e.end ?? ".")}` : esc(e.title);
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(e.subject)}</title></head>
+  let html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${esc(e.subject)}</title><style>${DARK_CSS}</style></head>
 <body style="margin:0;padding:0;background:${C.cream}">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(e.preheader)}&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.cream}"><tr><td align="center" style="padding:28px 12px">
@@ -129,6 +165,7 @@ export function renderEmail(e: Built, st: Settings): { html: string; text: strin
   ${esc(st.address)}<br><a href="${site}" style="color:${C.bronze};text-decoration:none">${site.replace(/^https?:\/\//, "")}</a>${wa ? ` · WhatsApp ${esc(wa)}` : ""}
 </td></tr>
 </table></td></tr></table></body></html>`;
+  html = darkClasses(html);
   const text = [`${e.title}${e.name ? `${e.name}${e.end ?? "."}` : ""}`, e.intro, "", ...e.blocks.map(blockText).flatMap((x) => [x, ""]), `Questions? Reply to this email${wa ? ` or WhatsApp ${wa}` : ""}.`, "", "The Royal Nile Residence", st.address, site].filter((x, i, a) => !(x === "" && a[i - 1] === "")).join("\n");
   return { html, text };
 }
