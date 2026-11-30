@@ -1,10 +1,7 @@
 // For Egypt Knight Tours (signed requests only): book the residence for one of their guests, and list those bookings.
 import { readLinked } from "@/lib/link";
 import { createPartnerBooking, listPartnerBookings, STATUS_LABEL } from "@/lib/data";
-import { getSettings } from "@/lib/settings";
-import { alertTo, sendEmail, siteUrl } from "@/lib/notify";
-import { fmtRange } from "@/lib/dates";
-import { usd } from "@/lib/money";
+import { notify } from "@/lib/emails";
 
 export const dynamic = "force-dynamic";
 
@@ -21,10 +18,6 @@ export async function POST(req: Request) {
     email: String(x.email ?? ""), notes: String(x.notes ?? ""), partnerRef: String(x.partnerRef ?? ""), staffName: String(x.staffName ?? "") });
   if (!res.ok) return Response.json({ error: res.error }, { status: 400 });
   const b = res.booking;
-  try {
-    const st = await getSettings();
-    await sendEmail({ to: alertTo(st.email), subject: `Egypt Knight booked ${b.ref} · ${b.name} · ${fmtRange(b.checkIn, b.checkOut)}`,
-      text: `Egypt Knight Tours booked the residence.\n\n${b.name} · ${b.guests} guests${b.phone ? ` · ${b.phone}` : ""}\n${fmtRange(b.checkIn, b.checkOut)} (${b.nights} nights)\nTotal ${usd(b.totalUsd)} (partner price)\n${b.staffNotes}\n${b.notes ? `Notes: ${b.notes}\n` : ""}\nOpen: ${siteUrl()}/admin/bookings/${b.id}` });
-  } catch { /* email is optional */ }
+  await notify("a_egypt_knight", b.id);
   return Response.json({ ok: true, ref: b.ref, status: b.status, statusLabel: STATUS_LABEL[b.status], nights: b.nights, totalUsd: b.totalUsd });
 }

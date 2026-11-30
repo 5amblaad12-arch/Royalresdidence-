@@ -1,8 +1,6 @@
-import { createWebsiteBooking, getItems } from "@/lib/data";
-import { getSettings } from "@/lib/settings";
-import { allow, alertTo, clientIp, sendEmail, siteUrl } from "@/lib/notify";
-import { fmtRange, fmtDay } from "@/lib/dates";
-import { usd } from "@/lib/money";
+import { createWebsiteBooking } from "@/lib/data";
+import { allow, clientIp } from "@/lib/notify";
+import { notify } from "@/lib/emails";
 
 export const dynamic = "force-dynamic";
 
@@ -22,18 +20,9 @@ export async function POST(req: Request) {
   }, ip);
   if (!r.ok) return Response.json({ error: r.error }, { status: 400 });
 
-  // Email alert to the owner (only if email is set up). Never blocks the booking.
-  try {
-    const st = await getSettings();
-    const b = r.booking; const items = await getItems(b.id);
-    await sendEmail({
-      to: alertTo(st.email),
-      subject: `New booking ${b.ref} · ${b.name} · ${fmtRange(b.checkIn, b.checkOut)}`,
-      text: [`New booking on the website: ${b.ref}`, ``, `${b.name} · ${b.guests} guests · ${b.phone}${b.email ? ` · ${b.email}` : ""}`, `${fmtRange(b.checkIn, b.checkOut)} (${b.nights} nights)`, b.arrival ? `Arriving: ${b.arrival}` : "",
-        ...items.map((i) => `• ${fmtDay(i.date)} — ${i.title}${i.unit === "PERSON" ? ` × ${i.qty}` : ""} (${usd(i.lineUsd)})`), ``, `Total ${usd(b.totalUsd)} · deposit ${usd(b.depositUsd)}`,
-        b.payMethod === "WHATSAPP" ? "The guest wants to talk on WhatsApp first." : "The guest will pay the deposit by transfer.", b.notes ? `Notes: ${b.notes}` : "", ``, `Open: ${siteUrl()}/admin/bookings/${b.id}`].filter((x) => x !== "").join("\n"),
-    });
-  } catch { /* email is optional */ }
+  // Emails: alert the owner, and tell the guest what happens next. Never blocks the booking.
+  await notify("a_new", r.booking.id);
+  await notify(r.booking.status === "REQUEST" ? "g_request" : "g_received", r.booking.id);
 
   return Response.json({ ok: true, token: r.token, ref: r.ref });
 }

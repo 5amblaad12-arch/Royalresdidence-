@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { after } from "next/server";
+import { sweepIfDue } from "@/lib/emails";
 import { siteUrl } from "@/lib/site";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -19,6 +21,7 @@ export const metadata: Metadata = { title: "My trip", robots: { index: false, fo
 const DAY_PHOTO = ["/photos/balcony.webp", "/photos/feluccas.webp", "/photos/panorama.webp", "/photos/westbank.webp", "/photos/dome.webp", "/photos/twin_wide.webp"];
 
 export default async function Trip({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
+  after(() => sweepIfDue());
   const { token } = await params; const sp = await searchParams;
   const b = await getBookingByToken(token);
   if (!b) notFound();

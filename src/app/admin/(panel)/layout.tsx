@@ -7,12 +7,15 @@ import { todayInEgypt, fmtDay } from "@/lib/dates";
 import AdminNav, { AdminTabs } from "@/components/AdminNav";
 import { Icon, Avatar } from "@/components/AdminUI";
 import { logout } from "./actions";
+import { after } from "next/server";
+import { sweepIfDue } from "@/lib/emails";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Admin", robots: { index: false, follow: false } };
 
 export default async function PanelLayout({ children }: { children: ReactNode }) {
   const s = await requireStaff();
+  after(() => sweepIfDue());
   const n = await one<{ c: number }>("SELECT COUNT(*) AS c FROM bookings WHERE seen = 0 OR status = 'RECEIPT_SENT'");
   const attention = Number(n?.c ?? 0);
   const who = s.name || s.email.split("@")[0];

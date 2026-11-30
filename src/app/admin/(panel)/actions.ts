@@ -9,6 +9,9 @@ import { getSettings, saveSettings, DEFAULTS, type Settings } from "@/lib/settin
 import { isISODate, nightsBetween, fmtDay } from "@/lib/dates";
 import { isFree } from "@/lib/availability";
 import { r2, unitQty } from "@/lib/pricing";
+import { notify, sendTest, isEmailKind, EMAILS, type EmailKind } from "@/lib/emails";
+import { saveReview, deleteReview, PLATFORM_LABEL } from "@/lib/reviews";
+import { REVIEW_PLATFORMS } from "@/lib/settings";
 
 const str = (fd: FormData, k: string, max = 500) => String(fd.get(k) ?? "").replace(/\u0000/g, "").trim().slice(0, max);
 const num = (fd: FormData, k: string) => { const v = Number(String(fd.get(k) ?? "").replace(",", ".")); return Number.isFinite(v) ? v : 0; };
@@ -38,6 +41,12 @@ export async function setStatus(fd: FormData) {
   const hold = ["REQUEST", "AWAITING_DEPOSIT"].includes(status) ? Date.now() + 24 * 3600_000 : null;
   await run("UPDATE bookings SET status = ?, hold_until = ?, seen = 1, updated_at = ? WHERE id = ?", [status, hold, Date.now(), id]);
   await logEvent(id, `${s.name || s.email}: status → ${status.replace(/_/g, " ").toLowerCase()}`);
+  const now = Date.now();
+  if (status === "CONFIRMED") await notify("g_confirmed", id);
+  else if (status === "CHECKED_IN") await notify("g_checked_in", id);
+  else if (status === "COMPLETED") await notify("g_review", id);
+  else if (status === "CANCELLED") await notify("g_cancelled", id, { key: `g_cancelled:${id}:${now}` });
+  else if (status === "AWAITING_DEPOSIT") await notify("g_received", id, { key: `g_received:${id}:${now}` });
   back(id, "Saved");
 }
 
@@ -61,6 +70,11 @@ export async function savePaymentDecision(fd: FormData) {
   if (ok && b && ["REQUEST", "AWAITING_DEPOSIT", "RECEIPT_SENT"].includes(b.status)) await run("UPDATE bookings SET status = 'CONFIRMED', hold_until = NULL, updated_at = ? WHERE id = ?", [Date.now(), id]);
   if (!ok && b && b.status === "RECEIPT_SENT") await run("UPDATE bookings SET status = 'AWAITING_DEPOSIT', hold_until = ?, updated_at = ? WHERE id = ?", [Date.now() + 24 * 3600_000, Date.now(), id]);
   await logEvent(id, `${s.name || s.email}: payment ${ok ? "confirmed" : "rejected"}`);
+  if (ok) {
+    const after = await getBooking(id);
+    if (b && b.status !== "CONFIRMED" && after?.status === "CONFIRMED") await notify("g_confirmed", id);
+    else await notify("g_payment", id, { key: `g_payment:${pid}`, paymentId: pid });
+  } else await notify("g_rejected", id, { key: `g_rejected:${pid}` });
   back(id, ok ? "Payment confirmed — booking confirmed" : "Payment rejected — guest has 24 hours to send a new one");
 }
 
@@ -69,7 +83,8 @@ export async function addPayment(fd: FormData) {
   if (amount === 0) back(id, "Enter an amount");
   const method = ["CASH", "INSTAPAY", "TRANSFER", "CARD", "AGENCY", "REFUND"].includes(str(fd, "method")) ? str(fd, "method") : "CASH";
   const signed = method === "REFUND" ? -Math.abs(amount) : amount;
-  await run("INSERT INTO payments (booking_id, amount_usd, method, status, note, created_at) VALUES (?, ?, ?, 'CONFIRMED', ?, ?)", [id, signed, method, str(fd, "note", 200), Date.now()]);
+  const pay = await run("INSERT INTO payments (booking_id, amount_usd, method, status, note, created_at) VALUES (?, ?, ?, 'CONFIRMED', ?, ?)", [id, signed, method, str(fd, "note", 200), Date.now()]);
+  if (signed > 0 && pay.id) await notify("g_payment", id, { key: `g_payment:${pay.id}`, paymentId: Number(pay.id) });
   await logEvent(id, `${s.name || s.email}: ${method === "REFUND" ? "refund" : "payment"} of $${Math.abs(signed)} recorded (${method.toLowerCase()})`);
   back(id, "Payment recorded");
 }
@@ -78,8 +93,10 @@ export async function updateItem(fd: FormData) {
   await requireStaff(); const id = int(fd, "id"), item = int(fd, "item");
   const status = ["TO_ARRANGE", "ARRANGED", "DONE", "CANCELLED"].includes(str(fd, "status")) ? str(fd, "status") : "TO_ARRANGE";
   const partner = int(fd, "partner");
+  const before = await one<{ status: string }>("SELECT status FROM booking_items WHERE id = ? AND booking_id = ?", [item, id]);
   await run("UPDATE booking_items SET status = ?, partner_id = ?, time = ?, note = ? WHERE id = ? AND booking_id = ?", [status, partner || null, str(fd, "time", 20), str(fd, "note", 200), item, id]);
   await recalc(id);
+  if (status === "ARRANGED" && before && before.status !== "ARRANGED") await notify("g_arranged", id, { key: `g_arranged:${item}:${str(fd, "time", 20)}`, itemId: item });
   back(id, "Experience updated");
 }
 
@@ -95,6 +112,7 @@ export async function addItem(fd: FormData) {
     [id, e!.id, e!.title, date, e!.timeHint, qty, e!.unit, price, r2(qty * price), r2(qty * e!.costUsd), e!.partnerId]);
   await recalc(id);
   await logEvent(id, `${s.name || s.email}: added ${e!.title}`);
+  if (!["CANCELLED", "COMPLETED"].includes(b!.status)) await notify("g_updated", id, { key: `g_updated:${id}:${Date.now()}` });
   back(id, "Experience added");
 }
 
@@ -117,6 +135,7 @@ export async function updateStay(fd: FormData) {
   await run(`UPDATE bookings SET check_in = ?, check_out = ?, guests = ?, nightly_usd = ?, nights = ?, stay_usd = ?, cleaning_usd = ?, deposit_usd = ?, updated_at = ? WHERE id = ?`,
     [checkIn, checkOut, guests, nightly, nights, r2(nights * nightly), cleaning, deposit, Date.now(), id]);
   await recalc(id); await logEvent(id, `${s.name || s.email}: stay changed to ${checkIn} → ${checkOut}, ${guests} guests, $${nightly}/night`);
+  if (b && !["CANCELLED", "COMPLETED"].includes(b.status)) await notify("g_updated", id, { key: `g_updated:${id}:${checkIn}:${checkOut}:${guests}:${nightly}:${cleaning}` });
   back(id, "Stay updated");
 }
 
@@ -148,6 +167,7 @@ export async function createManual(fd: FormData) {
     { sql: "INSERT INTO events (booking_id, text, created_at) VALUES ((SELECT id FROM bookings WHERE ref = ?), ?, ?)", args: [ref, `${s.name || s.email}: booking added by hand`, now] },
   ]);
   const b = await one<{ id: number }>("SELECT id FROM bookings WHERE ref = ?", [ref]);
+  if (b) await notify(status === "CONFIRMED" ? "g_confirmed" : status === "REQUEST" ? "g_request" : "g_received", Number(b.id));
   redirect(`/admin/bookings/${b?.id}?m=${encodeURIComponent("Booking created. Add experiences and payments below.")}`);
 }
 
@@ -210,10 +230,73 @@ export async function saveSettingsForm(fd: FormData) {
     whatsapp: str(fd, "whatsapp", 20).replace(/\D/g, "") || DEFAULTS.whatsapp, email: str(fd, "email", 120),
     instapay: str(fd, "instapay", 120), bankDetails: str(fd, "bankDetails", 600), paymentNote: str(fd, "paymentNote", 300),
     checkInTime: str(fd, "checkInTime", 10), checkOutTime: str(fd, "checkOutTime", 10), address: str(fd, "address", 200), mapsUrl: /^https:\/\//.test(str(fd, "mapsUrl", 400)) ? str(fd, "mapsUrl", 400) : "",
-    agencyNightlyUsd: r2(pos("agencyNightlyUsd")), mapLat: Math.abs(num(fd, "mapLat")) <= 90 && num(fd, "mapLat") ? num(fd, "mapLat") : DEFAULTS.mapLat, mapLng: Math.abs(num(fd, "mapLng")) <= 180 && num(fd, "mapLng") ? num(fd, "mapLng") : DEFAULTS.mapLng, arrivalInfo: str(fd, "arrivalInfo", 1500), houseRules: str(fd, "houseRules", 1500), cancellationPolicy: str(fd, "cancellationPolicy", 1500), reviewUrl: /^https:\/\//.test(str(fd, "reviewUrl", 400)) ? str(fd, "reviewUrl", 400) : "",
+    agencyNightlyUsd: r2(pos("agencyNightlyUsd")), mapLat: Math.abs(num(fd, "mapLat")) <= 90 && num(fd, "mapLat") ? num(fd, "mapLat") : DEFAULTS.mapLat, mapLng: Math.abs(num(fd, "mapLng")) <= 180 && num(fd, "mapLng") ? num(fd, "mapLng") : DEFAULTS.mapLng, arrivalInfo: str(fd, "arrivalInfo", 1500), houseRules: str(fd, "houseRules", 1500), cancellationPolicy: str(fd, "cancellationPolicy", 1500)
   };
   await saveSettings(patch);
   revalidatePath("/", "layout"); redirect("/admin/settings?m=Saved");
+}
+
+/** Email buttons on the booking page: send (or re-send) one email to the guest now. */
+const MANUAL: EmailKind[] = ["g_received", "g_confirmed", "g_updated", "g_pre_arrival", "g_review", "g_payment"];
+export async function sendGuestEmail(fd: FormData) {
+  const s = await requireStaff(); const id = int(fd, "id"); const kind = str(fd, "kind");
+  if (!isEmailKind(kind) || !MANUAL.includes(kind)) back(id, "Unknown email");
+  const b = await getBooking(id); if (!b) redirect("/admin/bookings");
+  if (!b.email) back(id, "Add the guest's email first (Guest card → Edit)");
+  const pid = kind === "g_payment" ? Number((await one<{ id: number }>("SELECT id FROM payments WHERE booking_id = ? AND status = 'CONFIRMED' AND amount_usd > 0 ORDER BY created_at DESC LIMIT 1", [id]))?.id ?? 0) : undefined;
+  const r = await notify(kind as EmailKind, id, { force: true, paymentId: pid });
+  await logEvent(id, `${s.name || s.email} pressed “email the guest”`);
+  back(id, r.status === "sent" ? `Email sent to ${b.email}` : `Couldn't send: ${r.error ?? r.status}`);
+}
+
+/** Emails page: switch an email on or off. */
+export async function toggleEmail(fd: FormData) {
+  await requireStaff(true); const kind = str(fd, "kind");
+  if (!isEmailKind(kind)) redirect("/admin/emails");
+  const st = await getSettings();
+  const off = new Set(st.emailsOff ?? []);
+  if (str(fd, "on") === "1") off.delete(kind); else off.add(kind);
+  await saveSettings({ emailsOff: [...off] });
+  revalidatePath("/admin/emails"); redirect(`/admin/emails?m=${encodeURIComponent(`${EMAILS.find((e) => e.kind === kind)?.name}: ${str(fd, "on") === "1" ? "on" : "off"}`)}#${kind}`);
+}
+
+/** Emails page: send a sample of one email to the owner. */
+export async function testEmail(fd: FormData) {
+  const s = await requireStaff(true); const kind = str(fd, "kind");
+  if (!isEmailKind(kind)) redirect("/admin/emails");
+  const st = await getSettings();
+  const to = st.email || s.email;
+  const r = await sendTest(kind, to);
+  redirect(`/admin/emails?m=${encodeURIComponent(r.status === "sent" ? `Test sent to ${to}` : `Couldn't send: ${r.error}`)}${r.status === "sent" ? "" : "&bad=1"}#${kind}`);
+}
+
+/** Reviews page: where guests leave reviews, and the rating shown on the website. */
+export async function saveReviewLinks(fd: FormData) {
+  await requireStaff(true);
+  const url = (k: string) => { const v = str(fd, k, 400); return /^https:\/\//.test(v) ? v : ""; };
+  const links = Object.fromEntries(REVIEW_PLATFORMS.map(([k]) => [k, url(`link_${k}`)])) as Settings["reviewLinks"];
+  const stats: Settings["reviewStats"] = {};
+  for (const [k] of REVIEW_PLATFORMS) {
+    const rating = Math.min(10, Math.max(0, num(fd, `rating_${k}`))), count = Math.max(0, int(fd, `count_${k}`));
+    if (rating > 0 && count > 0) stats[k] = { rating: Math.round(rating * 10) / 10, count };
+  }
+  await saveSettings({ reviewLinks: links, reviewStats: stats, reviewUrl: links.google });
+  revalidatePath("/", "layout"); redirect("/admin/reviews?m=Saved");
+}
+
+/** Reviews page: add or edit a real guest review copied from a platform. */
+export async function saveReviewForm(fd: FormData) {
+  await requireStaff(true);
+  const name = str(fd, "name", 60), text = str(fd, "text", 1200);
+  if (name.length < 1 || text.length < 10) redirect("/admin/reviews?e=1");
+  const platform = Object.keys(PLATFORM_LABEL).includes(str(fd, "platform")) ? str(fd, "platform") : "GOOGLE";
+  const url = str(fd, "url", 400);
+  await saveReview({ id: int(fd, "id") || undefined, name, country: str(fd, "country", 60), platform, rating: int(fd, "rating") || 5, text, stayed: str(fd, "stayed", 30), url: /^https:\/\//.test(url) ? url : "", active: fd.get("active") === "on", sort: int(fd, "sort") });
+  revalidatePath("/", "layout"); redirect("/admin/reviews?m=Review saved");
+}
+export async function removeReview(fd: FormData) {
+  await requireStaff(true); await deleteReview(int(fd, "id"));
+  revalidatePath("/", "layout"); redirect("/admin/reviews?m=Review removed");
 }
 
 /** Book a tour or service with Egypt Knight Tours for one of the residence's guests. It lands in Egypt Knight's own admin. */

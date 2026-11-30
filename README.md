@@ -45,7 +45,8 @@ To switch it on, add on **both** Vercel projects the same `LINK_SECRET` (48+ ran
 | `ADMIN_EMAIL` | the owner's login email |
 | `ADMIN_PASSWORD` | the owner's password (10+ characters) |
 | `NEXT_PUBLIC_SITE_URL` | `https://theroyalnile.com` (no slash at the end) |
-| `RESEND_API_KEY`, `EMAIL_FROM` | *optional* — email alerts for new bookings and receipts |
+| `RESEND_API_KEY`, `EMAIL_FROM` | *optional* — branded emails to guests and to you at every step (see Admin → Emails) |
+| `CRON_SECRET` | *optional* — protects the morning email job (`/api/cron/emails`, runs daily from `vercel.json`) |
 
 3. Deploy. The database tables and the starting experiences are created automatically on the first visit.
 4. Sign in at `/admin` → **Settings & prices**: set the real nightly price, InstaPay/bank details, currency rates, arrival info. Then **Experiences** and **Local partners**: real prices, costs and phone numbers.

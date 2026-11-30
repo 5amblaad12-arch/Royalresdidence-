@@ -15,7 +15,7 @@ export default function AdminNav({ attention, owner }: { attention: number; owne
     ["Run the house", [["/admin", "Today", "home"], ["/admin/bookings", "Bookings", "list", attention], ["/admin/calendar", "Calendar", "calendar"]]],
     ["Sell more", [["/admin/experiences", "Experiences", "spark"], ["/admin/partners", "Local partners", "users"], ["/admin/egypt-knight", "Egypt Knight", "link"]]],
   ];
-  if (owner) groups.push(["Setup", [["/admin/settings", "Settings & prices", "settings"]]]);
+  if (owner) groups.push(["Setup", [["/admin/settings", "Settings & prices", "settings"], ["/admin/emails", "Emails", "mail"], ["/admin/reviews", "Reviews", "star"]]]);
   return (
     <nav className="ad-nav" aria-label="Admin">
       {groups.map(([g, items]) => (

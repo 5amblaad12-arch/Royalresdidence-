@@ -1,8 +1,7 @@
 import { getBookingByToken, logEvent } from "@/lib/data";
 import { run } from "@/lib/db";
-import { getSettings } from "@/lib/settings";
-import { allow, alertTo, clientIp, sendEmail, siteUrl } from "@/lib/notify";
-import { usd } from "@/lib/money";
+import { allow, clientIp } from "@/lib/notify";
+import { notify } from "@/lib/emails";
 
 export const dynamic = "force-dynamic";
 const TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
@@ -30,13 +29,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   const now = Date.now();
   const rec = await run("INSERT INTO receipts (booking_id, mime, data, size, created_at) VALUES (?, ?, ?, ?, ?)", [b.id, file.type, buf.toString("base64"), buf.length, now]);
   const note = String(form.get("note") ?? "").slice(0, 200);
-  await run("INSERT INTO payments (booking_id, amount_usd, method, status, receipt_id, note, created_at) VALUES (?, ?, 'TRANSFER', 'PENDING', ?, ?, ?)", [b.id, b.depositUsd, rec.id, note, now]);
+  const pay = await run("INSERT INTO payments (booking_id, amount_usd, method, status, receipt_id, note, created_at) VALUES (?, ?, 'TRANSFER', 'PENDING', ?, ?, ?)", [b.id, b.depositUsd, rec.id, note, now]);
   if (["REQUEST", "AWAITING_DEPOSIT"].includes(b.status)) await run("UPDATE bookings SET status = 'RECEIPT_SENT', hold_until = NULL, seen = 0, updated_at = ? WHERE id = ?", [now, b.id]);
   await logEvent(b.id, "Guest uploaded a payment receipt");
 
-  try {
-    const st = await getSettings();
-    await sendEmail({ to: alertTo(st.email), subject: `Receipt uploaded · ${b.ref} · ${b.name}`, text: `${b.name} uploaded a payment receipt for ${b.ref} (deposit ${usd(b.depositUsd)}).\nCheck it and confirm: ${siteUrl()}/admin/bookings/${b.id}` });
-  } catch { /* optional */ }
+  await notify("a_receipt", b.id, { key: `a_receipt:${pay.id}` });
+  await notify("g_receipt", b.id, { key: `g_receipt:${pay.id}` });
   return Response.json({ ok: true });
 }

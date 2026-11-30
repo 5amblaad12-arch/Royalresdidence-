@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { after } from "next/server";
+import GuestReviews from "@/components/GuestReviews";
+import { sweepIfDue } from "@/lib/emails";
 import { siteUrl } from "@/lib/site";
 import { getSettings } from "@/lib/settings";
 import { listExperiences, loadTaken } from "@/lib/data";
@@ -24,6 +27,7 @@ const SPACES = [
 ];
 
 export default async function Home() {
+  after(() => sweepIfDue());
   const [st, exps, cur, taken] = await Promise.all([getSettings(), listExperiences(), getCurrency(), loadTaken()]);
   const p = pricer(cur, st.rates);
   const today = todayInEgypt();
@@ -110,6 +114,9 @@ export default async function Home() {
           ))}
         </div>
       </div></section>
+
+      {/* ---------- GUEST REVIEWS (shows once there are reviews or ratings) ---------- */}
+      <GuestReviews />
 
       {/* ---------- HOW TO GET HERE ---------- */}
       <section className="section h-arrive" id="getting-here"><div className="wrap">

@@ -13,7 +13,7 @@ import CopyText from "@/components/CopyText";
 import EgyptKnightBox from "@/components/EgyptKnightBox";
 import { documentLinks } from "@/lib/documents";
 import { Icon, Avatar, Card, Status, Pill, Empty, Flash } from "@/components/AdminUI";
-import { setStatus, extendHold, savePaymentDecision, addPayment, updateItem, addItem, removeItem, updateStay, updateGuest } from "../../actions";
+import { setStatus, extendHold, savePaymentDecision, addPayment, updateItem, addItem, removeItem, updateStay, updateGuest, sendGuestEmail } from "../../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -55,7 +55,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
     ["Booking confirmed", "check", `Hi ${first}! Your stay at The Royal Nile Residence is confirmed ✅\n${fmtLong(b.checkIn)} → ${fmtLong(b.checkOut)} · ${b.guests} guests\nYour trip page (times, payment, directions): ${trip}\nWe can't wait to welcome you to Aswan!`],
     ["Payment details", "money", `Hi ${first}! To confirm booking ${b.ref}, please pay the deposit of ${usd(b.depositUsd)} (≈ ${fmtMoney(b.depositUsd, "EGP", st.rates)}).${st.instapay ? `\nInstaPay: ${st.instapay}` : ""}${st.bankDetails ? `\nBank: ${st.bankDetails}` : ""}\nThen upload the receipt here: ${trip}`],
     ["Arrival info", "pin", `Hi ${first}! Everything is ready for you on ${fmtDay(b.checkIn)}.\n${st.arrivalInfo || st.address}\nCheck-in from ${st.checkInTime}. Your trip page: ${trip}`],
-    ["Ask for a review", "star", `Thank you for staying with us, ${first}! We hope you loved Aswan. If you have a minute, a review helps us a lot: ${st.reviewUrl || trip}`],
+    ["Ask for a review", "star", `Thank you for staying with us, ${first}! We hope you loved Aswan. If you have a minute, a review helps us a lot: ${siteUrl()}/review?b=${b.token}`],
   ];
   const stage = b.status === "CANCELLED" ? -1 : ({ REQUEST: 1, AWAITING_DEPOSIT: 1, RECEIPT_SENT: 1, CONFIRMED: 2, CHECKED_IN: 3, COMPLETED: 5 } as Record<string, number>)[b.status] ?? 1;
   const steps: [string, string][] = [["Booked", new Date(b.createdAt).toLocaleDateString("en-GB", { timeZone: "Africa/Cairo", day: "numeric", month: "short" })], ["Deposit", stage >= 2 ? "Received" : b.status === "RECEIPT_SENT" ? "Check receipt" : "Waiting"], ["Confirmed", stage >= 2 ? "All set" : "—"], ["Checked in", fmtDay(b.checkIn)], ["Checked out", fmtDay(b.checkOut)]];
@@ -195,6 +195,16 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
               {b.phone ? <div className="ad-wa-grid four">{msgs.map(([t, ic, txt]) => <a key={t} href={waLink(b.phone, txt)} target="_blank" rel="noopener"><Icon name={ic} size={16} />{t}</a>)}</div>
                 : <Empty icon="phone" title="No WhatsApp number">Add the guest's number in the Guest card to send ready-made messages.</Empty>}
               <p className="small muted mt8">Each button opens WhatsApp with the message written for you. Check it, then press send.</p>
+              <div className="ad-form">
+                <div className="ad-kicker" style={{ marginBottom: 8 }}><Icon name="mail" size={13} />Email {b.email ? <span style={{ textTransform: "none", letterSpacing: 0, color: "var(--muted)", fontWeight: 600 }}>to {b.email}</span> : null}</div>
+                {b.email ? (
+                  <div className="ad-mail-btns">
+                    {([["g_received", "Payment details"], ["g_confirmed", "Confirmation"], ["g_updated", "Booking update"], ["g_pre_arrival", "Arrival details"], ["g_review", "Review request"], ...(paid > 0 ? [["g_payment", "Latest receipt"]] : [])] as [string, string][]).map(([k, t]) => (
+                      <form key={k} action={sendGuestEmail}><input type="hidden" name="id" value={id} /><input type="hidden" name="kind" value={k} /><button className="btn btn-light btn-sm" type="submit"><Icon name="send" size={13} />{t}</button></form>
+                    ))}
+                  </div>
+                ) : <p className="small muted">Add the guest's email (Guest card → Edit) to send branded emails. Emails also go out by themselves at each step — see Emails in the menu.</p>}
+              </div>
             </Card>
 
           {b.status !== "CANCELLED" ? <EgyptKnightBox b={b} /> : null}
