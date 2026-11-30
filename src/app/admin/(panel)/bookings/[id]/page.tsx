@@ -199,7 +199,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
                 <div className="ad-kicker" style={{ marginBottom: 8 }}><Icon name="mail" size={13} />Email {b.email ? <span style={{ textTransform: "none", letterSpacing: 0, color: "var(--muted)", fontWeight: 600 }}>to {b.email}</span> : null}</div>
                 {b.email ? (
                   <div className="ad-mail-btns">
-                    {([["g_received", "Payment details"], ["g_confirmed", "Confirmation"], ["g_updated", "Booking update"], ["g_pre_arrival", "Arrival details"], ["g_review", "Review request"], ...(paid > 0 ? [["g_payment", "Latest receipt"]] : [])] as [string, string][]).map(([k, t]) => (
+                    {([["g_received", "Payment details"], ["g_confirmed", "Confirmation"], ["g_updated", "Booking update"], ["g_directions", "How to get here + map"], ["g_pre_arrival", "Arrival details"], ["g_review", "Review request"], ...(paid > 0 ? [["g_payment", "Latest receipt"]] : [])] as [string, string][]).map(([k, t]) => (
                       <form key={k} action={sendGuestEmail}><input type="hidden" name="id" value={id} /><input type="hidden" name="kind" value={k} /><button className="btn btn-light btn-sm" type="submit"><Icon name="send" size={13} />{t}</button></form>
                     ))}
                   </div>

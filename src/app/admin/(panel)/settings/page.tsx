@@ -51,6 +51,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <F k="whatsapp" label="WhatsApp number (with country code)" v={st.whatsapp} />
               <F k="email" label="Email for booking alerts" type="email" v={st.email} />
               <F k="address" label="Address line" v={st.address} wide />
+              <F k="addressArabic" label="Address in Arabic (for taxi drivers)" v={st.addressArabic} wide hint="Shown in the “How to get here” email so guests can show it to a driver." />
               <F k="mapsUrl" label="Google Maps link" v={st.mapsUrl} wide />
               <F k="mapLat" label="Map pin — latitude" type="number" step="0.000001" v={st.mapLat} hint="In Google Maps, long-press the building and copy the two numbers." />
               <F k="mapLng" label="Map pin — longitude" type="number" step="0.000001" v={st.mapLng} />

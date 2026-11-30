@@ -13,6 +13,7 @@ export type Settings = PriceRules & {
   checkInTime: string;
   checkOutTime: string;
   address: string;
+  addressArabic: string; // shown to taxi drivers in the "how to get here" email
   mapsUrl: string;
   arrivalInfo: string; // sent on the guest's trip page once confirmed (door code, building, etc.)
   houseRules: string;
@@ -35,6 +36,7 @@ export const DEFAULTS: Settings = {
   instapay: "", bankDetails: "", paymentNote: "Please write your booking reference in the transfer note.",
   checkInTime: "14:00", checkOutTime: "12:00",
   address: "Corniche, Aswan, Egypt — about 2 minutes from Tulip Aswan Hotel",
+  addressArabic: "كورنيش النيل، أسوان — بجوار فندق توليب أسوان",
   mapsUrl: "",
   arrivalInfo: "",
   houseRules: "No smoking inside. No parties or events. Quiet hours 23:00–08:00. Please respect the neighbours.",

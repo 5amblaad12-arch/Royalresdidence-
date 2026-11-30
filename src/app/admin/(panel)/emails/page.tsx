@@ -7,7 +7,7 @@ import { Icon, PageHead, Card, Pill, Flash, Empty } from "@/components/AdminUI";
 import { toggleEmail, testEmail } from "../actions";
 
 export const dynamic = "force-dynamic";
-const ICON: Record<string, string> = { g_received: "money", g_request: "send", g_receipt: "receipt", g_rejected: "alert", g_confirmed: "check", g_payment: "wallet", g_hold_reminder: "clock", g_hold_expired: "history", g_updated: "edit", g_arranged: "spark", g_pre_arrival: "pin", g_checked_in: "bed", g_review: "star", g_cancelled: "x", a_new: "plus", a_receipt: "receipt", a_egypt_knight: "link", a_hold_expired: "clock", a_daily: "calendar" };
+const ICON: Record<string, string> = { g_received: "money", g_request: "send", g_receipt: "receipt", g_rejected: "alert", g_confirmed: "check", g_directions: "pin", g_payment: "wallet", g_hold_reminder: "clock", g_hold_expired: "history", g_updated: "edit", g_arranged: "spark", g_pre_arrival: "pin", g_checked_in: "bed", g_review: "star", g_cancelled: "x", a_new: "plus", a_receipt: "receipt", a_egypt_knight: "link", a_hold_expired: "clock", a_daily: "calendar" };
 
 export default async function EmailsPage({ searchParams }: { searchParams: Promise<{ m?: string; bad?: string }> }) {
   const s = await requireStaff(true);

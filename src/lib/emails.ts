@@ -11,7 +11,7 @@ import { receiptable } from "./pdf.ts";
 
 // ---------------------------------------------------------------- catalogue
 export type EmailKind =
-  | "g_received" | "g_request" | "g_receipt" | "g_rejected" | "g_confirmed" | "g_payment" | "g_hold_reminder" | "g_hold_expired"
+  | "g_received" | "g_request" | "g_receipt" | "g_rejected" | "g_confirmed" | "g_directions" | "g_payment" | "g_hold_reminder" | "g_hold_expired"
   | "g_updated" | "g_arranged" | "g_pre_arrival" | "g_checked_in" | "g_review" | "g_cancelled"
   | "a_new" | "a_receipt" | "a_egypt_knight" | "a_hold_expired" | "a_daily";
 
@@ -21,6 +21,7 @@ export const EMAILS: { kind: EmailKind; to: "guest" | "owner"; name: string; whe
   { kind: "g_receipt", to: "guest", name: "We've got your receipt", when: "When the guest uploads a payment receipt." },
   { kind: "g_rejected", to: "guest", name: "Payment couldn't be matched", when: "When you reject an uploaded receipt." },
   { kind: "g_confirmed", to: "guest", name: "Booking confirmed", when: "When you confirm the booking or confirm the deposit." },
+  { kind: "g_directions", to: "guest", name: "How to get here — with map", when: "5 days before check-in (or right away if the stay is sooner), for confirmed bookings." },
   { kind: "g_payment", to: "guest", name: "Payment received + receipt", when: "When you record or confirm any other payment (for example the balance)." },
   { kind: "g_hold_reminder", to: "guest", name: "Reminder: dates held for a few more hours", when: "About 6 hours before an unpaid hold runs out." },
   { kind: "g_hold_expired", to: "guest", name: "Held dates released", when: "When an unpaid hold runs out." },
@@ -57,7 +58,10 @@ type Block =
   | { t: "steps"; rows: [string, string][] }
   | { t: "button"; label: string; href: string; secondary?: [string, string][] }
   | { t: "links"; title: string; rows: [string, string][] }
-  | { t: "reviews"; rows: [string, string][] };
+  | { t: "reviews"; rows: [string, string][] }
+  | { t: "image"; src: string; href: string; alt: string; caption?: string }
+  | { t: "taxi"; ar: string; en: string }
+  | { t: "routes"; rows: [string, string, string][] };
 
 export type Built = { subject: string; preheader: string; kicker: string; title: string; name?: string; end?: string; intro: string; blocks: Block[] };
 
@@ -76,6 +80,9 @@ function blockHtml(b: Block): string {
     case "steps": return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px">${b.rows.map(([t, s], i) => `<tr><td width="40" valign="top" style="padding:6px 0"><div style="width:28px;height:28px;border-radius:50%;background:${C.maroon};color:#fff;font:700 13px/28px ${SANS};text-align:center">${i + 1}</div></td><td style="padding:6px 0;font:700 14px/1.4 ${SANS};color:${C.ink}">${esc(t)}<div style="font:400 13px/1.45 ${SANS};color:${C.muted}">${esc(s)}</div></td></tr>`).join("")}</table>`;
     case "button": return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 ${b.secondary?.length ? 10 : 20}px"><tr><td style="background:${C.maroon};border-radius:12px"><a href="${esc(b.href)}" style="display:inline-block;padding:14px 26px;font:700 15px/1 ${SANS};color:#fff;text-decoration:none">${esc(b.label)}</a></td></tr></table>${b.secondary?.length ? `<p style="margin:0 0 20px;font:13.5px/1.8 ${SANS}">${b.secondary.map(([l, h]) => `<a href="${esc(h)}" style="color:${C.bronze};font-weight:700;text-decoration:none">${esc(l)} &rarr;</a>`).join("&nbsp;&nbsp;&nbsp;")}</p>` : ""}`;
     case "links": return `<div style="font:700 11px/1.2 ${SANS};letter-spacing:.14em;text-transform:uppercase;color:${C.bronze};margin:4px 0 8px">${esc(b.title)}</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:18px">${b.rows.map(([l, h]) => `<tr><td style="padding:9px 0;border-top:1px solid ${C.line}"><a href="${esc(h)}" style="font:600 14px/1.4 ${SANS};color:${C.ink};text-decoration:none">📄 ${esc(l)}</a></td><td align="right" style="padding:9px 0;border-top:1px solid ${C.line}"><a href="${esc(h)}" style="font:700 13px/1.4 ${SANS};color:${C.bronze};text-decoration:none">Open</a></td></tr>`).join("")}</table>`;
+    case "image": return `<a href="${esc(b.href)}" style="display:block;text-decoration:none;margin:0 0 ${b.caption ? 6 : 18}px"><img src="${esc(b.src)}" width="536" alt="${esc(b.alt)}" style="display:block;width:100%;max-width:536px;height:auto;border:0;border-radius:16px"></a>${b.caption ? `<p style="margin:0 0 18px;font:12.5px/1.5 ${SANS};color:${C.muted};text-align:center">${esc(b.caption)}</p>` : ""}`;
+    case "taxi": return `<div style="background:${C.paper};border:1px dashed ${C.bronze};border-radius:16px;padding:16px 18px;margin:0 0 18px"><div style="font:700 11px/1.2 ${SANS};letter-spacing:.14em;text-transform:uppercase;color:${C.bronze};margin-bottom:10px">🚕 Show this to your taxi driver</div><div dir="rtl" lang="ar" style="font:700 21px/1.6 Tahoma, Arial, sans-serif;color:${C.ink};text-align:right">${esc(b.ar)}</div><div style="font:13px/1.5 ${SANS};color:${C.muted};margin-top:6px">${esc(b.en)}</div></div>`;
+    case "routes": return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px">${b.rows.map(([ic, t, d]) => `<tr><td width="48" valign="top" style="padding:10px 0;border-top:1px solid ${C.line}"><div style="width:36px;height:36px;border-radius:12px;background:#F6EEDF;font:18px/36px ${SANS};text-align:center">${ic}</div></td><td style="padding:10px 0;border-top:1px solid ${C.line};font:700 14.5px/1.4 ${SANS};color:${C.ink}">${esc(t)}<div style="font:400 13px/1.5 ${SANS};color:${C.muted}">${esc(d)}</div></td></tr>`).join("")}</table>`;
     case "reviews": return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 18px">${b.rows.map(([l, h], i) => `<tr><td style="padding:5px 0"><a href="${esc(h)}" style="display:block;border-radius:12px;padding:14px 18px;font:700 15px/1.2 ${SANS};text-decoration:none;${i === 0 ? `background:${C.maroon};color:#fff` : `border:1.5px solid ${C.line};color:${C.ink};background:#fff`}">${i === 0 ? "★★★★★&nbsp;&nbsp;" : ""}${esc(l)}<span style="float:right">&rarr;</span></a></td></tr>`).join("")}</table>`;
   }
 }
@@ -92,6 +99,9 @@ function blockText(b: Block): string {
     case "button": return `${b.label}: ${b.href}` + (b.secondary ?? []).map(([l, h]) => `\n${l}: ${h}`).join("");
     case "links": return `${b.title.toUpperCase()}\n` + b.rows.map(([l, h]) => `${l}: ${h}`).join("\n");
     case "reviews": return b.rows.map(([l, h]) => `${l}: ${h}`).join("\n");
+    case "image": return `${b.alt}: ${b.href}`;
+    case "taxi": return `FOR YOUR TAXI DRIVER\n${b.ar}\n(${b.en})`;
+    case "routes": return b.rows.map(([, t, d]) => `- ${t}: ${d}`).join("\n");
   }
 }
 
@@ -163,6 +173,10 @@ const pdf = (b: Booking, doc: string) => `${siteUrl()}/trip/${b.token}/pdf/${doc
 const reviewPage = (b: Booking) => `${siteUrl()}/review?b=${b.token}`;
 const bookAgain = (b: Booking) => `${siteUrl()}/book?in=${b.checkIn}&out=${b.checkOut}&guests=${b.guests}`;
 const admin = (b: Booking) => `${siteUrl()}/admin/bookings/${b.id}`;
+const directions = (st: Settings) => `https://www.google.com/maps/dir/?api=1&destination=${st.mapLat},${st.mapLng}`;
+const mapImage = (): Block => ({ t: "image", src: `${siteUrl()}/brand/aswan-arrival-map.jpg`, href: "", alt: "Map: how to get to The Royal Nile Residence in Aswan" });
+/** The guest's own pickup, if they booked one for the arrival day. */
+const pickupOf = (c: Ctx) => c.items.find((i) => i.status !== "CANCELLED" && /pickup|transfer/i.test(i.title) && i.date === c.b.checkIn);
 
 export function buildEmail(kind: EmailKind, c: Ctx): Built {
   const { b, st } = c;
@@ -202,6 +216,21 @@ export function buildEmail(kind: EmailKind, c: Ctx): Built {
           { t: "links", title: "Your documents", rows: [["Booking confirmation", pdf(b, "booking")], ["Invoice", pdf(b, "invoice")], ...rc.map((p, i): [string, string] => [`Receipt ${i + 1} · ${usd(p.amountUsd)}`, pdf(b, `receipt-${p.id}`)])] },
           st.cancellationPolicy ? { t: "note", text: st.cancellationPolicy } : null]) };
     }
+    case "g_directions": {
+      const pk = pickupOf(c);
+      const arr = b.arrival ? ` We have you arriving: ${b.arrival}.` : "";
+      return {
+        subject: `How to get to The Royal Nile Residence 🗺️ · ${fmtDay(b.checkIn)}`, preheader: "Map, taxi note in Arabic and the easiest route from the airport, station or your cruise.",
+        kicker: "Getting here", title: "Finding us is easy, ", name: first(b),
+        intro: `We're on the Corniche in Aswan, about 2 minutes from Tolip Aswan Hotel. Check-in is from ${st.checkInTime} on ${fmtLong(b.checkIn)}.${arr}`,
+        blocks: B([{ ...mapImage(), href: directions(st), caption: "Tap the map for turn-by-turn directions in Google Maps." } as Block,
+          pk ? { t: "note", tone: "green", text: `✓ Your pickup is booked for ${fmtDay(pk.date)}${pk.time ? ` at ${pk.time}` : ""}. ${pk.note ? `${pk.note.replace(/\.?$/, ".")} ` : "A driver will wait with your name sign "}${pk.note ? "" : "and "}${pk.note ? "They'll" : ""}${pk.note ? " bring you straight to the door." : "bring you straight to the door."}` }
+            : { t: "note", text: "Would you like us to pick you up? Reply with your flight or train and we'll arrange a driver to wait with your name — no haggling, local price." },
+          { t: "routes", rows: [["✈", "From Aswan Airport", "About 20 km, 30–40 minutes by car. Taxis wait outside arrivals — agree the price before you get in, or let us arrange your driver."], ["🚆", "From the railway station", "About 1 km, 5–10 minutes by car along the Corniche. A short taxi or tuk-tuk ride."], ["⛴", "From a Nile cruise", "Most boats moor along the Corniche, a few minutes away. We can also drop you at your boat on the last day."], ["📍", "When you arrive", "Message us on WhatsApp when you're on your way — we'll meet you at the building."]] },
+          { t: "taxi", ar: st.addressArabic, en: st.address },
+          { t: "button", label: "Open directions in Google Maps", href: directions(st), secondary: [["Your trip page", tripUrl(b)], ["Add to calendar", `${siteUrl()}/trip/${b.token}/calendar`]] },
+          { t: "p", text: "The door details (building, floor and key) come in a separate email 2 days before you arrive." }]) };
+    }
     case "g_payment": {
       const p = c.payment!;
       return {
@@ -237,7 +266,7 @@ export function buildEmail(kind: EmailKind, c: Ctx): Built {
       subject: `See you on ${fmtDay(b.checkIn)}! Arrival details for your stay`, preheader: `Check-in from ${st.checkInTime}. Everything you need to find us.`,
       kicker: "See you soon", title: "Your Aswan stay is nearly here, ", name: first(b),
       intro: `Check-in is from ${st.checkInTime} on ${fmtLong(b.checkIn)}. Here's how to find us and what's planned.`,
-      blocks: B([st.arrivalInfo ? { t: "box", title: "Arrival details", lines: [["Address", st.address], ["Check-in", `from ${st.checkInTime}`], ["How to get in", st.arrivalInfo]] } : { t: "box", title: "Arrival details", lines: [["Address", st.address], ["Check-in", `from ${st.checkInTime}`]] },
+      blocks: B([{ ...mapImage(), href: directions(st) } as Block, st.arrivalInfo ? { t: "box", title: "Arrival details", lines: [["Address", st.address], ["Check-in", `from ${st.checkInTime}`], ["How to get in", st.arrivalInfo]] } : { t: "box", title: "Arrival details", lines: [["Address", st.address], ["Check-in", `from ${st.checkInTime}`]] },
         { t: "button", label: "Get directions", href: st.mapsUrl || `https://www.google.com/maps/dir/?api=1&destination=${st.mapLat},${st.mapLng}`, secondary: [["Trip page", tripUrl(b)]] },
         b.arrival ? { t: "note", text: `We have your arrival as: ${b.arrival}. If that changes, just let us know.` } : { t: "note", text: "Tell us your flight, train or arrival time so we can be ready (and arrange a pickup if you like)." },
         pl, bal > 0 ? { t: "money", rows: [["To pay on arrival", `${usd(bal)} (≈ ${fmtMoney(bal, "EGP", st.rates)})`, "amber"]] } : null]) };
@@ -371,6 +400,8 @@ export async function sweep(now = Date.now()): Promise<Record<string, number>> {
     count("hold_expired", await notify("g_hold_expired", Number(r.id), { key: `g_hold_expired:${r.id}:${r.hold_until}` }));
     count("hold_expired_owner", await notify("a_hold_expired", Number(r.id), { key: `a_hold_expired:${r.id}:${r.hold_until}` }));
   }
+  for (const r of await ids("SELECT id, check_in FROM bookings WHERE status = 'CONFIRMED' AND check_in >= ? AND check_in <= ?", [today, addDays(today, 5)]))
+    count("directions", await notify("g_directions", Number(r.id), { key: `g_directions:${r.id}:${r.check_in}` }));
   for (const r of await ids("SELECT id, check_in FROM bookings WHERE status = 'CONFIRMED' AND check_in > ? AND check_in <= ?", [today, addDays(today, 2)]))
     count("pre_arrival", await notify("g_pre_arrival", Number(r.id), { key: `g_pre_arrival:${r.id}:${r.check_in}` }));
   for (const r of await ids("SELECT id FROM bookings WHERE status IN ('CONFIRMED','CHECKED_IN','COMPLETED') AND check_out < ? AND check_out >= ?", [today, addDays(today, -4)]))

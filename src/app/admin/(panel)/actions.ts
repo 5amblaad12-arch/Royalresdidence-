@@ -229,7 +229,7 @@ export async function saveSettingsForm(fd: FormData) {
     rates: { EUR: pos("rateEUR") || DEFAULTS.rates.EUR, EGP: pos("rateEGP") || DEFAULTS.rates.EGP },
     whatsapp: str(fd, "whatsapp", 20).replace(/\D/g, "") || DEFAULTS.whatsapp, email: str(fd, "email", 120),
     instapay: str(fd, "instapay", 120), bankDetails: str(fd, "bankDetails", 600), paymentNote: str(fd, "paymentNote", 300),
-    checkInTime: str(fd, "checkInTime", 10), checkOutTime: str(fd, "checkOutTime", 10), address: str(fd, "address", 200), mapsUrl: /^https:\/\//.test(str(fd, "mapsUrl", 400)) ? str(fd, "mapsUrl", 400) : "",
+    checkInTime: str(fd, "checkInTime", 10), checkOutTime: str(fd, "checkOutTime", 10), address: str(fd, "address", 200), addressArabic: str(fd, "addressArabic", 200) || DEFAULTS.addressArabic, mapsUrl: /^https:\/\//.test(str(fd, "mapsUrl", 400)) ? str(fd, "mapsUrl", 400) : "",
     agencyNightlyUsd: r2(pos("agencyNightlyUsd")), mapLat: Math.abs(num(fd, "mapLat")) <= 90 && num(fd, "mapLat") ? num(fd, "mapLat") : DEFAULTS.mapLat, mapLng: Math.abs(num(fd, "mapLng")) <= 180 && num(fd, "mapLng") ? num(fd, "mapLng") : DEFAULTS.mapLng, arrivalInfo: str(fd, "arrivalInfo", 1500), houseRules: str(fd, "houseRules", 1500), cancellationPolicy: str(fd, "cancellationPolicy", 1500)
   };
   await saveSettings(patch);
@@ -237,7 +237,7 @@ export async function saveSettingsForm(fd: FormData) {
 }
 
 /** Email buttons on the booking page: send (or re-send) one email to the guest now. */
-const MANUAL: EmailKind[] = ["g_received", "g_confirmed", "g_updated", "g_pre_arrival", "g_review", "g_payment"];
+const MANUAL: EmailKind[] = ["g_received", "g_confirmed", "g_updated", "g_directions", "g_pre_arrival", "g_review", "g_payment"];
 export async function sendGuestEmail(fd: FormData) {
   const s = await requireStaff(); const id = int(fd, "id"); const kind = str(fd, "kind");
   if (!isEmailKind(kind) || !MANUAL.includes(kind)) back(id, "Unknown email");
