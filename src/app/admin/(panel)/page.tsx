@@ -9,6 +9,7 @@ import { usd } from "@/lib/money";
 import { waLink } from "@/lib/wa";
 import { WaIcon } from "@/components/ui";
 import { Icon, Avatar, Card, Stat, Ring, Status, Pill, Empty, Flash } from "@/components/AdminUI";
+import { setStatus } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,14 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
   const now = Date.now();
   const stripEnd = addDays(today, 14);
 
+  const nowRows = await all(`SELECT b.*, (SELECT COALESCE(SUM(amount_usd),0) FROM payments p WHERE p.booking_id = b.id AND p.status='CONFIRMED') AS paid FROM bookings b
+    WHERE b.status IN ('CONFIRMED','CHECKED_IN','RECEIPT_SENT') AND ((b.check_in <= ? AND b.check_out > ?) OR b.check_out = ? OR b.check_in = ?) ORDER BY b.check_in`, [today, today, today, today]);
+  const nextRow = await one(`SELECT * FROM bookings WHERE status IN ('CONFIRMED','RECEIPT_SENT') AND check_in > ? ORDER BY check_in LIMIT 1`, [today]);
+  const withPaid = (r: Record<string, unknown>) => ({ ...toBooking(r), paid: Number(r.paid ?? 0) });
+  const staying = nowRows.map(withPaid).find((b) => b.checkIn <= today && b.checkOut > today);
+  const leaving = nowRows.map(withPaid).find((b) => b.checkOut === today && b.id !== staying?.id);
+  const arrivingToday = nowRows.map(withPaid).find((b) => b.checkIn === today && b.id !== staying?.id);
+  const next = nextRow ? toBooking(nextRow) : null;
   const [st, monthStays, stripStays, stripBlocks, arrange, actionRows, recentRows, extrasRow, moneyRow, upcoming] = await Promise.all([
     getSettings(), bookingsBetween(mStart, mEnd), bookingsBetween(today, stripEnd), blocksBetween(today, stripEnd), toArrange(10),
     all("SELECT * FROM bookings WHERE status IN ('REQUEST','AWAITING_DEPOSIT','RECEIPT_SENT') ORDER BY created_at DESC LIMIT 20"),
@@ -68,6 +77,51 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
           {action.length ? <Link className="btn btn-glass" href="/admin/bookings?f=action"><Icon name="alert" size={17} />Review {action.length}</Link> : null}
           <Link className="btn btn-glass" href="/admin/calendar"><Icon name="calendar" size={17} />Calendar</Link>
         </div>
+      </section>
+
+
+      <section className={`ad-now ${staying ? "busy" : ""}`}>
+        <div className="ad-now-h"><span className={`ad-live ${staying ? "on" : ""}`}><i />{staying ? "Occupied now" : "Empty tonight"}</span><span className="ad-now-t">{weekday(today)} {fmtDay(today).replace(/^\w+ /, "")}</span></div>
+        {staying ? (() => {
+          const night = nightsBetween(staying.checkIn, today) + 1, left = nightsBetween(today, staying.checkOut), due = Math.round((staying.totalUsd - staying.paid) * 100) / 100;
+          return (
+            <div className="ad-now-b">
+              <Avatar name={staying.name} size={56} />
+              <div className="ad-now-who">
+                <Link href={`/admin/bookings/${staying.id}`}><b>{staying.name}</b></Link>
+                <small>{staying.ref} · {staying.guests} guest{staying.guests === 1 ? "" : "s"}{staying.country ? ` · ${staying.country}` : ""}</small>
+                <div className="ad-now-bar"><i style={{ width: `${(night / staying.nights) * 100}%` }} /></div>
+                <small>Night <b>{night}</b> of {staying.nights} · leaves <b>{left === 1 ? "tomorrow" : fmtDay(staying.checkOut)}</b> by {st.checkOutTime}</small>
+              </div>
+              <div className="ad-now-side">
+                {staying.status !== "CHECKED_IN" ? <Pill tone="amber">Not checked in yet</Pill> : <Status s={staying.status} />}
+                {due > 0 ? <Pill tone="amber">{usd(due)} to collect</Pill> : <Pill tone="green">Paid</Pill>}
+              </div>
+              <div className="ad-now-a">
+                {staying.phone ? <a className="btn btn-wa btn-sm" href={waLink(staying.phone, `Hi ${staying.name.split(" ")[0]}! `)} target="_blank" rel="noopener"><WaIcon size={14} />WhatsApp</a> : null}
+                {staying.phone ? <a className="btn btn-light btn-sm" href={`tel:${staying.phone.replace(/[^\d+]/g, "")}`}><Icon name="phone" size={14} />Call</a> : null}
+                {staying.status !== "CHECKED_IN" ? <form action={setStatus}><input type="hidden" name="id" value={staying.id} /><input type="hidden" name="status" value="CHECKED_IN" /><button className="btn btn-navy btn-sm" type="submit"><Icon name="bed" size={14} />Mark checked in</button></form>
+                  : <form action={setStatus}><input type="hidden" name="id" value={staying.id} /><input type="hidden" name="status" value="COMPLETED" /><button className="btn btn-light btn-sm" type="submit"><Icon name="out" size={14} />Check out{left > 1 ? " early" : ""}</button></form>}
+                <Link className="btn btn-light btn-sm" href={`/admin/bookings/${staying.id}`}>Open booking</Link>
+              </div>
+            </div>
+          );
+        })() : (
+          <div className="ad-now-b">
+            <span className="ad-now-empty"><Icon name="bed" size={26} /></span>
+            <div className="ad-now-who"><b>Nobody is staying tonight</b>
+              <small>{next ? <>Next guest: <Link href={`/admin/bookings/${next.id}`}><b>{next.name}</b></Link> arrives {fmtDay(next.checkIn)} ({nightsBetween(today, next.checkIn) === 1 ? "tomorrow" : `in ${nightsBetween(today, next.checkIn)} days`}) · {next.guests} guests</> : "No upcoming confirmed stays yet."}</small>
+            </div>
+            <div className="ad-now-a"><Link className="btn btn-light btn-sm" href="/admin/calendar"><Icon name="calendar" size={14} />Calendar</Link><Link className="btn btn-navy btn-sm" href="/admin/bookings/new"><Icon name="plus" size={14} />Add a booking</Link></div>
+          </div>
+        )}
+        {leaving || arrivingToday ? (
+          <div className="ad-now-today">
+            {leaving ? <div><Icon name="out" size={15} /><span><b>{leaving.name}</b> checks out today by {st.checkOutTime}{leaving.totalUsd - leaving.paid > 0 ? ` · collect ${usd(leaving.totalUsd - leaving.paid)}` : ""}</span>
+              {leaving.status === "CHECKED_IN" ? <form action={setStatus}><input type="hidden" name="id" value={leaving.id} /><input type="hidden" name="status" value="COMPLETED" /><button className="btn btn-light btn-sm" type="submit">Mark checked out</button></form> : null}</div> : null}
+            {arrivingToday ? <div><Icon name="flag" size={15} /><span><b>{arrivingToday.name}</b> arrives today from {st.checkInTime}{arrivingToday.arrival ? ` · ${arrivingToday.arrival}` : ""}</span>{arrivingToday.status !== "CHECKED_IN" ? <form action={setStatus}><input type="hidden" name="id" value={arrivingToday.id} /><input type="hidden" name="status" value="CHECKED_IN" /><button className="btn btn-navy btn-sm" type="submit">Mark checked in</button></form> : null}<Link className="btn btn-light btn-sm" href={`/admin/bookings/${arrivingToday.id}`}>Open</Link></div> : null}
+          </div>
+        ) : null}
       </section>
 
       <div className="ad-stats">
