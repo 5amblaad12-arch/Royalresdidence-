@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { pageMeta, JsonLd, crumbsLd } from "@/lib/seo";
 import { getSettings } from "@/lib/settings";
 import { getCurrency, pricer } from "@/lib/view";
 import { Icon, WaIcon } from "@/components/ui";
@@ -7,12 +8,14 @@ import { ROOMS, AMENITIES, GALLERY } from "@/lib/content";
 import { waLink } from "@/lib/wa";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "The stay — 3-bedroom Nile-view apartment", description: "A private 120 m² apartment in Aswan with direct Nile views: king room, two twin rooms with balconies, kitchen, Wi-Fi and A/C. Up to 6 guests." };
+export const metadata: Metadata = pageMeta({ path: "/stay", title: "3-bedroom Nile-view apartment in Aswan for families & groups", description: "The whole 120 m² apartment is yours: king room, two twin rooms with Nile-view balconies, kitchen, Wi-Fi and A/C in every bedroom. Sleeps 6 — great value for families and friends in Aswan." });
 
 export default async function Stay() {
   const [st, cur] = await Promise.all([getSettings(), getCurrency()]);
   const p = pricer(cur, st.rates);
   return (
+    <>
+      <JsonLd data={crumbsLd([["Home", "/"], ["The stay", "/stay"]])} />
     <div className="wrap section-sm">
       <div className="small muted"><Link href="/">Home</Link> / The stay</div>
       <div className="row mt8" style={{ alignItems: "flex-end" }}>
@@ -50,5 +53,6 @@ export default async function Stay() {
         </aside>
       </div>
     </div>
+    </>
   );
 }

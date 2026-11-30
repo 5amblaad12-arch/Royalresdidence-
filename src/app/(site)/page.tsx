@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { after } from "next/server";
 import GuestReviews from "@/components/GuestReviews";
+import { JsonLd, businessLd, websiteLd, faqLd, pageMeta } from "@/lib/seo";
+import type { Metadata } from "next";
 import { sweepIfDue } from "@/lib/emails";
 import { siteUrl } from "@/lib/site";
 import { getSettings } from "@/lib/settings";
@@ -26,6 +28,12 @@ const SPACES = [
   { src: "/photos/desk_mirror.webp", t: "Details", d: "A/C, TV and a desk in every room" },
 ];
 
+export async function generateMetadata(): Promise<Metadata> {
+  const st = await getSettings();
+  return pageMeta({ path: "/", absolute: true, title: "The Royal Nile Residence — Nile-view apartment in Aswan | Book direct",
+    description: `Private 3-bedroom Nile-view apartment in Aswan for up to ${st.maxGuests} guests, from $${st.nightlyUsd} a night for the whole apartment. Book direct with no fees and add feluccas, Philae and Abu Simbel at local prices.` });
+}
+
 export default async function Home() {
   after(() => sweepIfDue());
   const [st, exps, cur, taken] = await Promise.all([getSettings(), listExperiences(), getCurrency(), loadTaken()]);
@@ -33,18 +41,11 @@ export default async function Home() {
   const today = todayInEgypt();
   const windows = freeWindows(taken, today, Math.max(3, st.minNights), 3);
   const site = siteUrl();
-  const ld = {
-    "@context": "https://schema.org", "@type": "VacationRental", name: "The Royal Nile Residence", description: "Private 3-bedroom Nile-view apartment in Aswan for up to 6 guests.",
-    image: site ? [`${site}/photos/panorama.webp`, `${site}/photos/twin_wide.webp`] : undefined, address: { "@type": "PostalAddress", addressLocality: "Aswan", addressCountry: "EG", streetAddress: st.address },
-    geo: { "@type": "GeoCoordinates", latitude: st.mapLat, longitude: st.mapLng },
-    containsPlace: { "@type": "Accommodation", numberOfBedrooms: 3, numberOfBathroomsTotal: 1, occupancy: { "@type": "QuantitativeValue", maxValue: st.maxGuests }, floorSize: { "@type": "QuantitativeValue", value: 120, unitCode: "MTK" } },
-    telephone: `+${st.whatsapp}`,
-  };
   const facts: [string, string][] = [["area", "120 m² private apartment"], ["bed", "3 bedrooms"], ["users", `Up to ${st.maxGuests} guests`], ["sun", "Nile-view balcony"], ["wifi", "Fast Wi-Fi"], ["ac", "A/C in every room"], ["ship", "Minutes from the cruise docks"], ["pin", "2 min to Tolip Aswan"]];
 
   return (
     <div className="home">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
+      <JsonLd data={[businessLd(st), websiteLd(), faqLd(FAQ)]} />
 
       {/* ---------- HERO: the booking card is the first thing you can use ---------- */}
       <section className="h-hero">

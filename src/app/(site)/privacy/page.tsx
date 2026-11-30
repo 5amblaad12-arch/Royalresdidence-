@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Privacy" };
+export const metadata: Metadata = pageMeta({ path: "/privacy", title: "Privacy", description: "How The Royal Nile Residence uses and protects the details you share when you book." });
 
 export default function Privacy() {
   return (

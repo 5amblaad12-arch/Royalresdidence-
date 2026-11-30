@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import { getSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Booking terms & house rules" };
+export const metadata: Metadata = pageMeta({ path: "/terms", title: "Booking terms & house rules", description: "Deposits, payment, changes and cancellations, check-in and check-out times and house rules at The Royal Nile Residence, Aswan." });
 
 export default async function Terms() {
   const st = await getSettings();

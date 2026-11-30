@@ -1,18 +1,21 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { pageMeta, JsonLd, crumbsLd } from "@/lib/seo";
 import { getSettings } from "@/lib/settings";
 import { listExperiences } from "@/lib/data";
 import { getCurrency, pricer } from "@/lib/view";
 import { CATEGORY_LABEL } from "@/lib/content";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Aswan experiences at local prices", description: "Sunset felucca, Philae Temple, Abu Simbel, Nubian village, airport pickup and more — booked with your stay at the price locals pay." };
+export const metadata: Metadata = pageMeta({ path: "/experiences", title: "Things to do in Aswan at local prices — felucca, Philae, Abu Simbel", description: "Book a sunset felucca, Philae Temple, the Abu Simbel day trip, a Nubian village visit and airport pickups with your stay — with people we know, at the prices locals pay." });
 
 export default async function Experiences() {
   const [st, exps, cur] = await Promise.all([getSettings(), listExperiences(), getCurrency()]);
   const p = pricer(cur, st.rates);
   const cats = [...new Set(exps.map((e) => e.category))];
   return (
+    <>
+      <JsonLd data={crumbsLd([["Home", "/"], ["Aswan experiences", "/experiences"]])} />
     <div className="wrap section-sm">
       <div className="grid2" style={{ alignItems: "end" }}>
         <div><div className="cap">Aswan experiences</div><h1 className="mt8" style={{ fontSize: "clamp(34px,5vw,54px)" }}>Everything you came to Aswan for. <i style={{ color: "var(--navy)" }}>At the price locals pay.</i></h1></div>
@@ -39,5 +42,6 @@ export default async function Experiences() {
       ))}
       <div className="band mt48"><div className="row"><div><h2 style={{ fontSize: 30 }}>Planning something else? <i>Just ask.</i></h2><p className="mt8">Kom Ombo and Edfu, a day in Luxor, a camel ride — tell us what you'd like and we'll arrange it.</p></div><span className="spacer" /><Link className="btn btn-gold" href="/book">Plan my stay</Link></div></div>
     </div>
+    </>
   );
 }

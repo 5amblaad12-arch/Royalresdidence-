@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/seo";
 import { getSettings } from "@/lib/settings";
 import { listExperiences, loadTaken } from "@/lib/data";
 import { getCurrency } from "@/lib/view";
@@ -7,7 +8,7 @@ import BookingPlanner from "@/components/BookingPlanner";
 import { freeWindows } from "@/lib/availability";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Book your stay", description: "Choose your dates, plan your days in Aswan and book The Royal Nile Residence." };
+export const metadata: Metadata = pageMeta({ path: "/book", title: "Book direct — best price, no booking fees", description: "Check free dates and book The Royal Nile Residence in Aswan direct: no platform fees, a small deposit to confirm and the rest on arrival. Add trips at local prices." });
 
 export default async function Book({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
